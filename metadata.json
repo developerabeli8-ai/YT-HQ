@@ -1,0 +1,6 @@
+{
+  "name": "YT Agent Studio",
+  "description": "Multi-agent autonomous YouTube content production system with 19 specialized AI agents, DAG workflow engine, model routing, and persistent shared memory.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

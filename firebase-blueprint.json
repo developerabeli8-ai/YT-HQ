@@ -1,0 +1,215 @@
+{
+  "entities": {
+    "ProductionProject": {
+      "title": "ProductionProject",
+      "description": "A multi-agent YouTube content production project with workflow state, budget cap, and user publishing governance.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "title": { "type": "string" },
+        "niche": { "type": "string" },
+        "topicPrompt": { "type": "string" },
+        "targetAudience": { "type": "string" },
+        "status": {
+          "type": "string",
+          "enum": ["PLANNING", "RUNNING", "PAUSED", "AWAITING_APPROVAL", "COMPLETED", "FAILED", "CANCELLED"]
+        },
+        "currentStage": { "type": "string" },
+        "approvalGatePending": { "type": "string" },
+        "totalTokens": { "type": "integer" },
+        "estimatedCostUsd": { "type": "number" },
+        "spendingLimitUsd": { "type": "number" },
+        "autonomousEnabled": { "type": "boolean" },
+        "youtubeChannelName": { "type": "string" },
+        "publishAuthorized": { "type": "boolean" },
+        "scheduledPublishIso": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Set via FieldValue.serverTimestamp()" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Set via FieldValue.serverTimestamp()" }
+      },
+      "required": [
+        "userId", "title", "niche", "topicPrompt", "targetAudience", "status",
+        "currentStage", "totalTokens", "estimatedCostUsd", "spendingLimitUsd",
+        "autonomousEnabled", "publishAuthorized", "createdAt", "updatedAt"
+      ]
+    },
+    "WorkflowTask": {
+      "title": "WorkflowTask",
+      "description": "A single node in the durable workflow dependency graph executed by an assigned agent.",
+      "type": "object",
+      "properties": {
+        "projectId": { "type": "string" },
+        "userId": { "type": "string" },
+        "nodeKey": { "type": "string" },
+        "title": { "type": "string" },
+        "agentId": { "type": "string" },
+        "dependsOn": { "type": "array" },
+        "branchCondition": { "type": "string" },
+        "status": {
+          "type": "string",
+          "enum": ["PENDING", "READY", "RUNNING", "WAITING_GATE", "REVISION_REQUESTED", "COMPLETED", "FAILED", "PAUSED", "CANCELLED"]
+        },
+        "progress": { "type": "integer" },
+        "inputPayload": { "type": "string" },
+        "outputPayload": { "type": "string" },
+        "providerUsed": { "type": "string" },
+        "modelUsed": { "type": "string" },
+        "tokensUsed": { "type": "integer" },
+        "estimatedCostUsd": { "type": "number" },
+        "retryCount": { "type": "integer" },
+        "errorMessage": { "type": "string" },
+        "executionId": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "projectId", "userId", "nodeKey", "title", "agentId", "dependsOn",
+        "status", "progress", "inputPayload", "outputPayload", "providerUsed",
+        "modelUsed", "tokensUsed", "estimatedCostUsd", "retryCount", "executionId",
+        "createdAt", "updatedAt"
+      ]
+    },
+    "AgentMessage": {
+      "title": "AgentMessage",
+      "description": "Structured inter-agent communication record bound to a project, task, and execution ID.",
+      "type": "object",
+      "properties": {
+        "projectId": { "type": "string" },
+        "userId": { "type": "string" },
+        "taskId": { "type": "string" },
+        "executionId": { "type": "string" },
+        "fromAgentId": { "type": "string" },
+        "toAgentId": { "type": "string" },
+        "messageType": {
+          "type": "string",
+          "enum": [
+            "TASK_RESULT", "CLARIFICATION_REQUEST", "REVISION_REQUEST",
+            "REJECTION", "FINDING_SHARE", "ACTION_RECOMMENDATION",
+            "CONFLICT_ESCALATION", "ORCHESTRATOR_DIRECTIVE"
+          ]
+        },
+        "summary": { "type": "string" },
+        "reason": { "type": "string" },
+        "roundNumber": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "projectId", "userId", "taskId", "executionId", "fromAgentId",
+        "toAgentId", "messageType", "summary", "roundNumber", "createdAt"
+      ]
+    },
+    "ProjectMemoryItem": {
+      "title": "ProjectMemoryItem",
+      "description": "Persistent shared project memory entry for retrieval-augmented agent execution and learning.",
+      "type": "object",
+      "properties": {
+        "projectId": { "type": "string" },
+        "userId": { "type": "string" },
+        "category": {
+          "type": "string",
+          "enum": [
+            "RESEARCH_FINDING", "SELECTED_IDEA", "SCRIPT_REVISION", "STORYBOARD",
+            "PRODUCTION_ASSET", "QUALITY_REPORT", "PUBLISHING_RECORD", "ANALYTICS",
+            "DECISION", "SUCCESS_STRATEGY", "FAILED_EXPERIMENT", "LEARNED_LESSON"
+          ]
+        },
+        "title": { "type": "string" },
+        "content": { "type": "string" },
+        "authorAgentId": { "type": "string" },
+        "tags": { "type": "array" },
+        "revisionNumber": { "type": "integer" },
+        "approved": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "projectId", "userId", "category", "title", "content", "authorAgentId",
+        "tags", "revisionNumber", "approved", "createdAt", "updatedAt"
+      ]
+    },
+    "AgentProfile": {
+      "title": "AgentProfile",
+      "description": "Independently configurable multi-agent worker profile, schemas, routing config, and telemetry.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "agentKey": { "type": "string" },
+        "displayName": { "type": "string" },
+        "department": { "type": "string" },
+        "roleSummary": { "type": "string" },
+        "systemInstruction": { "type": "string" },
+        "providerType": { "type": "string", "enum": ["GEMINI", "OPENROUTER", "OMNIROUTE"] },
+        "modelName": { "type": "string" },
+        "fallbackModelName": { "type": "string" },
+        "temperature": { "type": "number" },
+        "maxOutputTokens": { "type": "integer" },
+        "timeoutSeconds": { "type": "integer" },
+        "retryLimit": { "type": "integer" },
+        "inputSchemaJson": { "type": "string" },
+        "outputSchemaJson": { "type": "string" },
+        "allowedTools": { "type": "array" },
+        "paused": { "type": "boolean" },
+        "totalTokensUsed": { "type": "integer" },
+        "totalEstimatedCostUsd": { "type": "number" },
+        "lastStatus": { "type": "string", "enum": ["IDLE", "RUNNING", "PAUSED", "ERROR", "COMPLETED"] },
+        "lastMessage": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "userId", "agentKey", "displayName", "department", "roleSummary",
+        "systemInstruction", "providerType", "modelName", "fallbackModelName",
+        "temperature", "maxOutputTokens", "timeoutSeconds", "retryLimit",
+        "inputSchemaJson", "outputSchemaJson", "allowedTools", "paused",
+        "totalTokensUsed", "totalEstimatedCostUsd", "lastStatus", "lastMessage",
+        "createdAt", "updatedAt"
+      ]
+    },
+    "ProviderConfig": {
+      "title": "ProviderConfig",
+      "description": "Non-secret AI provider gateway endpoint and routing defaults (API keys stored locally encrypted).",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "providerType": { "type": "string", "enum": ["GEMINI", "OPENROUTER", "OMNIROUTE"] },
+        "endpointUrl": { "type": "string" },
+        "defaultModel": { "type": "string" },
+        "fallbackModel": { "type": "string" },
+        "timeoutSeconds": { "type": "integer" },
+        "retryLimit": { "type": "integer" },
+        "enabled": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "userId", "providerType", "endpointUrl", "defaultModel", "fallbackModel",
+        "timeoutSeconds", "retryLimit", "enabled", "createdAt", "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}/projects/{projectId}": {
+      "schema": { "$ref": "#/entities/ProductionProject" },
+      "description": "User-scoped YouTube content production projects."
+    },
+    "/users/{userId}/projects/{projectId}/tasks/{taskId}": {
+      "schema": { "$ref": "#/entities/WorkflowTask" },
+      "description": "Workflow DAG tasks belonging to a production project."
+    },
+    "/users/{userId}/projects/{projectId}/messages/{messageId}": {
+      "schema": { "$ref": "#/entities/AgentMessage" },
+      "description": "Structured agent collaboration and debate log for a project."
+    },
+    "/users/{userId}/projects/{projectId}/memory/{memoryId}": {
+      "schema": { "$ref": "#/entities/ProjectMemoryItem" },
+      "description": "Shared project memory, artifacts, analytics, and learned lessons."
+    },
+    "/users/{userId}/agents/{agentId}": {
+      "schema": { "$ref": "#/entities/AgentProfile" },
+      "description": "Per-user configuration and telemetry for all 19 specialized agents."
+    },
+    "/users/{userId}/providers/{providerId}": {
+      "schema": { "$ref": "#/entities/ProviderConfig" },
+      "description": "Per-user non-secret AI provider gateway settings."
+    }
+  }
+}

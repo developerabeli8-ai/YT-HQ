@@ -1,0 +1,317 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidProject(data, userId) {
+      return data.userId is string && data.userId == userId &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 160 &&
+             data.niche is string && data.niche.size() >= 1 && data.niche.size() <= 100 &&
+             data.topicPrompt is string && data.topicPrompt.size() >= 1 && data.topicPrompt.size() <= 2000 &&
+             data.targetAudience is string && data.targetAudience.size() <= 400 &&
+             data.status in ['PLANNING', 'RUNNING', 'PAUSED', 'AWAITING_APPROVAL', 'COMPLETED', 'FAILED', 'CANCELLED'] &&
+             data.currentStage is string && data.currentStage.size() <= 120 &&
+             (!('approvalGatePending' in data) || (data.approvalGatePending is string && data.approvalGatePending.size() <= 60)) &&
+             data.totalTokens is int && data.totalTokens >= 0 &&
+             data.estimatedCostUsd is number && data.estimatedCostUsd >= 0 &&
+             data.spendingLimitUsd is number && data.spendingLimitUsd > 0 && data.spendingLimitUsd <= 10000 &&
+             data.autonomousEnabled is bool &&
+             (!('youtubeChannelName' in data) || (data.youtubeChannelName is string && data.youtubeChannelName.size() <= 120)) &&
+             data.publishAuthorized is bool &&
+             (!('scheduledPublishIso' in data) || (data.scheduledPublishIso is string && data.scheduledPublishIso.size() <= 60)) &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidTask(data, userId, projectId) {
+      return data.projectId is string && data.projectId == projectId &&
+             data.userId is string && data.userId == userId &&
+             data.nodeKey is string && data.nodeKey.size() >= 1 && data.nodeKey.size() <= 80 &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 160 &&
+             data.agentId is string && data.agentId.size() >= 1 && data.agentId.size() <= 60 &&
+             data.dependsOn is list && data.dependsOn.size() <= 10 &&
+             (data.dependsOn.size() == 0 || data.dependsOn[0] is string) &&
+             (!('branchCondition' in data) || (data.branchCondition is string && data.branchCondition.size() <= 120)) &&
+             data.status in ['PENDING', 'READY', 'RUNNING', 'WAITING_GATE', 'REVISION_REQUESTED', 'COMPLETED', 'FAILED', 'PAUSED', 'CANCELLED'] &&
+             data.progress is int && data.progress >= 0 && data.progress <= 100 &&
+             data.inputPayload is string && data.inputPayload.size() <= 20000 &&
+             data.outputPayload is string && data.outputPayload.size() <= 40000 &&
+             data.providerUsed is string && data.providerUsed.size() <= 60 &&
+             data.modelUsed is string && data.modelUsed.size() <= 120 &&
+             data.tokensUsed is int && data.tokensUsed >= 0 &&
+             data.estimatedCostUsd is number && data.estimatedCostUsd >= 0 &&
+             data.retryCount is int && data.retryCount >= 0 && data.retryCount <= 10 &&
+             (!('errorMessage' in data) || (data.errorMessage is string && data.errorMessage.size() <= 1000)) &&
+             data.executionId is string && data.executionId.size() >= 1 && data.executionId.size() <= 80 &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidMessage(data, userId, projectId) {
+      return data.projectId is string && data.projectId == projectId &&
+             data.userId is string && data.userId == userId &&
+             data.taskId is string && data.taskId.size() >= 1 && data.taskId.size() <= 128 &&
+             data.executionId is string && data.executionId.size() >= 1 && data.executionId.size() <= 80 &&
+             data.fromAgentId is string && data.fromAgentId.size() >= 1 && data.fromAgentId.size() <= 60 &&
+             data.toAgentId is string && data.toAgentId.size() >= 1 && data.toAgentId.size() <= 60 &&
+             data.messageType in [
+               'TASK_RESULT', 'CLARIFICATION_REQUEST', 'REVISION_REQUEST',
+               'REJECTION', 'FINDING_SHARE', 'ACTION_RECOMMENDATION',
+               'CONFLICT_ESCALATION', 'ORCHESTRATOR_DIRECTIVE'
+             ] &&
+             data.summary is string && data.summary.size() >= 1 && data.summary.size() <= 4000 &&
+             (!('reason' in data) || (data.reason is string && data.reason.size() <= 1000)) &&
+             data.roundNumber is int && data.roundNumber >= 0 && data.roundNumber <= 10 &&
+             data.createdAt is timestamp && data.createdAt <= request.time;
+    }
+
+    function isValidMemoryItem(data, userId, projectId) {
+      return data.projectId is string && data.projectId == projectId &&
+             data.userId is string && data.userId == userId &&
+             data.category in [
+               'RESEARCH_FINDING', 'SELECTED_IDEA', 'SCRIPT_REVISION', 'STORYBOARD',
+               'PRODUCTION_ASSET', 'QUALITY_REPORT', 'PUBLISHING_RECORD', 'ANALYTICS',
+               'DECISION', 'SUCCESS_STRATEGY', 'FAILED_EXPERIMENT', 'LEARNED_LESSON'
+             ] &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 180 &&
+             data.content is string && data.content.size() >= 1 && data.content.size() <= 40000 &&
+             data.authorAgentId is string && data.authorAgentId.size() >= 1 && data.authorAgentId.size() <= 60 &&
+             data.tags is list && data.tags.size() <= 10 &&
+             (data.tags.size() == 0 || data.tags[0] is string) &&
+             data.revisionNumber is int && data.revisionNumber >= 0 &&
+             data.approved is bool &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidAgentProfile(data, userId) {
+      return data.userId is string && data.userId == userId &&
+             data.agentKey is string && data.agentKey.size() >= 1 && data.agentKey.size() <= 60 &&
+             data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80 &&
+             data.department is string && data.department.size() >= 1 && data.department.size() <= 60 &&
+             data.roleSummary is string && data.roleSummary.size() >= 1 && data.roleSummary.size() <= 400 &&
+             data.systemInstruction is string && data.systemInstruction.size() >= 1 && data.systemInstruction.size() <= 8000 &&
+             data.providerType in ['GEMINI', 'OPENROUTER', 'OMNIROUTE'] &&
+             data.modelName is string && data.modelName.size() >= 1 && data.modelName.size() <= 120 &&
+             data.fallbackModelName is string && data.fallbackModelName.size() <= 120 &&
+             data.temperature is number && data.temperature >= 0 && data.temperature <= 2.0 &&
+             data.maxOutputTokens is int && data.maxOutputTokens >= 128 && data.maxOutputTokens <= 65536 &&
+             data.timeoutSeconds is int && data.timeoutSeconds >= 10 && data.timeoutSeconds <= 180 &&
+             data.retryLimit is int && data.retryLimit >= 0 && data.retryLimit <= 5 &&
+             data.inputSchemaJson is string && data.inputSchemaJson.size() >= 1 && data.inputSchemaJson.size() <= 4000 &&
+             data.outputSchemaJson is string && data.outputSchemaJson.size() >= 1 && data.outputSchemaJson.size() <= 4000 &&
+             data.allowedTools is list && data.allowedTools.size() <= 15 &&
+             (data.allowedTools.size() == 0 || data.allowedTools[0] is string) &&
+             data.paused is bool &&
+             data.totalTokensUsed is int && data.totalTokensUsed >= 0 &&
+             data.totalEstimatedCostUsd is number && data.totalEstimatedCostUsd >= 0 &&
+             data.lastStatus in ['IDLE', 'RUNNING', 'PAUSED', 'ERROR', 'COMPLETED'] &&
+             data.lastMessage is string && data.lastMessage.size() <= 500 &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidProviderConfig(data, userId) {
+      return data.userId is string && data.userId == userId &&
+             data.providerType in ['GEMINI', 'OPENROUTER', 'OMNIROUTE'] &&
+             data.endpointUrl is string && data.endpointUrl.size() <= 500 &&
+             data.defaultModel is string && data.defaultModel.size() >= 1 && data.defaultModel.size() <= 120 &&
+             data.fallbackModel is string && data.fallbackModel.size() <= 120 &&
+             data.timeoutSeconds is int && data.timeoutSeconds >= 10 && data.timeoutSeconds <= 180 &&
+             data.retryLimit is int && data.retryLimit >= 0 && data.retryLimit <= 5 &&
+             data.enabled is bool &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    match /users/{userId} {
+      match /projects/{projectId} {
+        allow get: if isOwner(userId) && isValidId(projectId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) && isValidId(projectId) &&
+                         incoming().keys().hasAll([
+                           'userId', 'title', 'niche', 'topicPrompt', 'targetAudience', 'status',
+                           'currentStage', 'totalTokens', 'estimatedCostUsd', 'spendingLimitUsd',
+                           'autonomousEnabled', 'publishAuthorized', 'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'userId', 'title', 'niche', 'topicPrompt', 'targetAudience', 'status',
+                           'currentStage', 'approvalGatePending', 'totalTokens', 'estimatedCostUsd',
+                           'spendingLimitUsd', 'autonomousEnabled', 'youtubeChannelName',
+                           'publishAuthorized', 'scheduledPublishIso', 'createdAt', 'updatedAt'
+                         ]) &&
+                         isValidProject(incoming(), userId);
+        allow update: if isOwner(userId) && isValidId(projectId) &&
+                         isValidProject(incoming(), userId) &&
+                         existing().status != 'CANCELLED' &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'title', 'niche', 'topicPrompt', 'targetAudience', 'status',
+                           'currentStage', 'approvalGatePending', 'totalTokens', 'estimatedCostUsd',
+                           'spendingLimitUsd', 'autonomousEnabled', 'youtubeChannelName',
+                           'publishAuthorized', 'scheduledPublishIso', 'updatedAt'
+                         ]);
+        allow delete: if isOwner(userId) && isValidId(projectId);
+
+        match /tasks/{taskId} {
+          allow get: if isOwner(userId) && isValidId(projectId) && isValidId(taskId);
+          allow list: if isOwner(userId) && isValidId(projectId);
+          allow create: if isOwner(userId) && isValidId(projectId) && isValidId(taskId) &&
+                           incoming().keys().hasAll([
+                             'projectId', 'userId', 'nodeKey', 'title', 'agentId', 'dependsOn',
+                             'status', 'progress', 'inputPayload', 'outputPayload', 'providerUsed',
+                             'modelUsed', 'tokensUsed', 'estimatedCostUsd', 'retryCount', 'executionId',
+                             'createdAt', 'updatedAt'
+                           ]) &&
+                           incoming().keys().hasOnly([
+                             'projectId', 'userId', 'nodeKey', 'title', 'agentId', 'dependsOn',
+                             'branchCondition', 'status', 'progress', 'inputPayload', 'outputPayload',
+                             'providerUsed', 'modelUsed', 'tokensUsed', 'estimatedCostUsd',
+                             'retryCount', 'errorMessage', 'executionId', 'createdAt', 'updatedAt'
+                           ]) &&
+                           isValidTask(incoming(), userId, projectId) &&
+                           exists(/databases/$(database)/documents/users/$(userId)/projects/$(projectId));
+          allow update: if isOwner(userId) && isValidId(projectId) && isValidId(taskId) &&
+                           isValidTask(incoming(), userId, projectId) &&
+                           incoming().userId == existing().userId &&
+                           incoming().projectId == existing().projectId &&
+                           incoming().nodeKey == existing().nodeKey &&
+                           incoming().createdAt == existing().createdAt &&
+                           incoming().diff(existing()).affectedKeys().hasOnly([
+                             'status', 'progress', 'inputPayload', 'outputPayload',
+                             'providerUsed', 'modelUsed', 'tokensUsed', 'estimatedCostUsd',
+                             'retryCount', 'errorMessage', 'executionId', 'updatedAt'
+                           ]);
+          allow delete: if isOwner(userId) && isValidId(projectId) && isValidId(taskId);
+        }
+
+        match /messages/{messageId} {
+          allow get: if isOwner(userId) && isValidId(projectId) && isValidId(messageId);
+          allow list: if isOwner(userId) && isValidId(projectId);
+          allow create: if isOwner(userId) && isValidId(projectId) && isValidId(messageId) &&
+                           incoming().keys().hasAll([
+                             'projectId', 'userId', 'taskId', 'executionId', 'fromAgentId',
+                             'toAgentId', 'messageType', 'summary', 'roundNumber', 'createdAt'
+                           ]) &&
+                           incoming().keys().hasOnly([
+                             'projectId', 'userId', 'taskId', 'executionId', 'fromAgentId',
+                             'toAgentId', 'messageType', 'summary', 'reason', 'roundNumber', 'createdAt'
+                           ]) &&
+                           isValidMessage(incoming(), userId, projectId) &&
+                           exists(/databases/$(database)/documents/users/$(userId)/projects/$(projectId));
+          allow update: if false;
+          allow delete: if isOwner(userId) && isValidId(projectId) && isValidId(messageId);
+        }
+
+        match /memory/{memoryId} {
+          allow get: if isOwner(userId) && isValidId(projectId) && isValidId(memoryId);
+          allow list: if isOwner(userId) && isValidId(projectId);
+          allow create: if isOwner(userId) && isValidId(projectId) && isValidId(memoryId) &&
+                           incoming().keys().hasAll([
+                             'projectId', 'userId', 'category', 'title', 'content', 'authorAgentId',
+                             'tags', 'revisionNumber', 'approved', 'createdAt', 'updatedAt'
+                           ]) &&
+                           incoming().keys().hasOnly([
+                             'projectId', 'userId', 'category', 'title', 'content', 'authorAgentId',
+                             'tags', 'revisionNumber', 'approved', 'createdAt', 'updatedAt'
+                           ]) &&
+                           isValidMemoryItem(incoming(), userId, projectId) &&
+                           exists(/databases/$(database)/documents/users/$(userId)/projects/$(projectId));
+          allow update: if isOwner(userId) && isValidId(projectId) && isValidId(memoryId) &&
+                           isValidMemoryItem(incoming(), userId, projectId) &&
+                           incoming().userId == existing().userId &&
+                           incoming().projectId == existing().projectId &&
+                           incoming().createdAt == existing().createdAt &&
+                           incoming().diff(existing()).affectedKeys().hasOnly([
+                             'title', 'content', 'tags', 'revisionNumber', 'approved', 'updatedAt'
+                           ]);
+          allow delete: if isOwner(userId) && isValidId(projectId) && isValidId(memoryId);
+        }
+      }
+
+      match /agents/{agentId} {
+        allow get: if isOwner(userId) && isValidId(agentId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) && isValidId(agentId) &&
+                         incoming().keys().hasAll([
+                           'userId', 'agentKey', 'displayName', 'department', 'roleSummary',
+                           'systemInstruction', 'providerType', 'modelName', 'fallbackModelName',
+                           'temperature', 'maxOutputTokens', 'timeoutSeconds', 'retryLimit',
+                           'inputSchemaJson', 'outputSchemaJson', 'allowedTools', 'paused',
+                           'totalTokensUsed', 'totalEstimatedCostUsd', 'lastStatus', 'lastMessage',
+                           'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'userId', 'agentKey', 'displayName', 'department', 'roleSummary',
+                           'systemInstruction', 'providerType', 'modelName', 'fallbackModelName',
+                           'temperature', 'maxOutputTokens', 'timeoutSeconds', 'retryLimit',
+                           'inputSchemaJson', 'outputSchemaJson', 'allowedTools', 'paused',
+                           'totalTokensUsed', 'totalEstimatedCostUsd', 'lastStatus', 'lastMessage',
+                           'createdAt', 'updatedAt'
+                         ]) &&
+                         isValidAgentProfile(incoming(), userId);
+        allow update: if isOwner(userId) && isValidId(agentId) &&
+                         isValidAgentProfile(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().agentKey == existing().agentKey &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'systemInstruction', 'providerType', 'modelName', 'fallbackModelName',
+                           'temperature', 'maxOutputTokens', 'timeoutSeconds', 'retryLimit',
+                           'allowedTools', 'paused', 'totalTokensUsed', 'totalEstimatedCostUsd',
+                           'lastStatus', 'lastMessage', 'updatedAt'
+                         ]);
+        allow delete: if isOwner(userId) && isValidId(agentId);
+      }
+
+      match /providers/{providerId} {
+        allow get: if isOwner(userId) && isValidId(providerId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) && isValidId(providerId) &&
+                         incoming().keys().hasAll([
+                           'userId', 'providerType', 'endpointUrl', 'defaultModel', 'fallbackModel',
+                           'timeoutSeconds', 'retryLimit', 'enabled', 'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'userId', 'providerType', 'endpointUrl', 'defaultModel', 'fallbackModel',
+                           'timeoutSeconds', 'retryLimit', 'enabled', 'createdAt', 'updatedAt'
+                         ]) &&
+                         isValidProviderConfig(incoming(), userId);
+        allow update: if isOwner(userId) && isValidId(providerId) &&
+                         isValidProviderConfig(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().providerType == existing().providerType &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'endpointUrl', 'defaultModel', 'fallbackModel', 'timeoutSeconds',
+                           'retryLimit', 'enabled', 'updatedAt'
+                         ]);
+        allow delete: if isOwner(userId) && isValidId(providerId);
+      }
+    }
+  }
+}
